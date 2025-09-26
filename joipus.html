@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Store Perpus Joevan</title>
+  <style>
+    body{
+      font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      padding:20px;
+      background: url('https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=1350&q=80') no-repeat center center fixed;
+      background-size: cover;
+      color:#fff;
+    }
+    .container{
+      max-width:1200px;
+      margin:0 auto;
+      background: rgba(0,0,0,0.7);
+      border-radius:12px;
+      padding:20px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    h1{margin:0 0 10px;font-size:24px}
+    form{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    input[type=text], input[type=number]{padding:10px;border-radius:8px;border:1px solid #d1d5db;min-width:150px}
+    button{padding:10px 12px;border-radius:8px;border:none;background:#3b82f6;color:#fff;cursor:pointer}
+    button.ghost{background:transparent;color:#3b82f6;border:1px solid #cfe0ff}
+    table{width:100%;border-collapse:collapse;margin-top:12px;background:rgba(255,255,255,0.9);color:#000;border:2px solid #1d4ed8}
+    th, td{border:1px solid #1d4ed8;padding:8px;text-align:left}
+    th{background:#3b82f6;color:#fff;font-weight:600}
+    td.actions{white-space:nowrap}
+    .btn-edit{background:#f59e0b;color:#fff;padding:6px 8px;border-radius:6px;margin-right:6px;border:none}
+    .btn-delete{background:#ef4444;color:#fff;padding:6px 8px;border-radius:6px;border:none}
+    #search{padding:8px;border-radius:8px;border:1px solid #e6e9ef;width:50%;margin-bottom:10px}
+    @media (max-width:720px){form{flex-direction:column}input{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Store Perpus Joevan</h1>
+    <p>Tambah, edit, cari buku, dan cetak daftar buku</p>
+
+    <form id="formBook" onsubmit="return false;">
+      <input type="hidden" id="bookId">
+      <input id="nama" type="text" placeholder="Nama buku" required>
+      <input id="jenis" type="text" placeholder="Jenis buku" required>
+      <input id="pengarang" type="text" placeholder="Pengarang" required>
+      <input id="jumlah" type="number" placeholder="Jumlah" min="0" required>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button id="btnAdd" type="button">Tambah</button>
+        <button id="btnSaveEdit" type="button" style="display:none">Simpan Perubahan</button>
+        <button id="btnCancel" type="button" class="ghost" style="display:none">Batal</button>
+      </div>
+    </form>
+
+    <input id="search" type="text" placeholder="Cari nama buku...">
+
+    <table id="tableBooks">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Nama Buku</th>
+          <th>Jenis</th>
+          <th>Pengarang</th>
+          <th>Jumlah</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    const LS_KEY = 'perpustakaan_books_v7';
+    let books = [];
+
+    function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,8);}
+
+    function loadBooks(){
+      try{
+        const raw = localStorage.getItem(LS_KEY);
+        books = raw ? JSON.parse(raw) : [];
+      }catch(e){books = []}
+      if(books.length === 0){
+        const sampleBooks = [
+          {nama:'Harry Potter',jenis:'Fiksi',pengarang:'J.K. Rowling',jumlah:5},
+          {nama:'Laskar Pelangi',jenis:'Fiksi',pengarang:'Andrea Hirata',jumlah:3},
+          {nama:'Matematika Dasar',jenis:'Pelajaran',pengarang:'Budi Santoso',jumlah:10},
+          {nama:'Fisika Modern',jenis:'Pelajaran',pengarang:'Ahmad Rifai',jumlah:4},
+          {nama:'Sejarah Indonesia',jenis:'Pelajaran',pengarang:'Siti Rahma',jumlah:6},
+          {nama:'Belajar Coding',jenis:'Teknologi',pengarang:'Dewi Anggraeni',jumlah:7},
+          {nama:'Novel Remaja',jenis:'Fiksi',pengarang:'Tere Liye',jumlah:8},
+          {nama:'Buku Cerita Anak',jenis:'Fiksi',pengarang:'Mira W.',jumlah:5}
+        ];
+        for(let i=0;i<20;i++){
+          const b = sampleBooks[i % sampleBooks.length];
+          books.push({id:uid(), nama:b.nama+' '+(i+1), jenis:b.jenis, pengarang:b.pengarang, jumlah:b.jumlah});
+        }
+        saveBooks();
+      }
+    }
+
+    function saveBooks(){localStorage.setItem(LS_KEY, JSON.stringify(books));}
+
+    function renderTable(){
+      const tbody = document.querySelector('#tableBooks tbody');
+      tbody.innerHTML = '';
+      const q = document.getElementById('search').value.trim().toLowerCase();
+      books.filter(b=>b.nama.toLowerCase().includes(q)).forEach((b,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${escapeHtml(b.nama)}</td>
+          <td>${escapeHtml(b.jenis)}</td>
+          <td>${escapeHtml(b.pengarang)}</td>
+          <td>${b.jumlah}</td>
+          <td class="actions">
+            <button class="btn-edit" onclick="startEdit('${b.id}')">Edit</button>
+            <button class="btn-delete" onclick="deleteBook('${b.id}')">Hapus</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str){return (''+str).replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[s]);}
+
+    function addBook(){
+      const nama=document.getElementById('nama').value.trim();
+      const jenis=document.getElementById('jenis').value.trim();
+      const pengarang=document.getElementById('pengarang').value.trim();
+      const jumlah=parseInt(document.getElementById('jumlah').value,10);
+      if(!nama||!jenis||!pengarang||isNaN(jumlah)) return alert('Isi semua kolom yang wajib');
+      books.push({id:uid(), nama, jenis, pengarang, jumlah});
+      saveBooks(); renderTable(); clearForm();
+    }
+
+    function startEdit(id){
+      const b=books.find(x=>x.id===id);
+      if(!b) return;
+      document.getElementById('bookId').value=b.id;
+      document.getElementById('nama').value=b.nama;
+      document.getElementById('jenis').value=b.jenis;
+      document.getElementById('pengarang').value=b.pengarang;
+      document.getElementById('jumlah').value=b.jumlah;
+      document.getElementById('btnAdd').style.display='none';
+      document.getElementById('btnSaveEdit').style.display='inline-block';
+      document.getElementById('btnCancel').style.display='inline-block';
+    }
+
+    function saveEdit(){
+      const id=document.getElementById('bookId').value;
+      const nama=document.getElementById('nama').value.trim();
+      const jenis=document.getElementById('jenis').value.trim();
+      const pengarang=document.getElementById('pengarang').value.trim();
+      const jumlah=parseInt(document.getElementById('jumlah').value,10);
+      const idx=books.findIndex(x=>x.id===id);
+      if(idx===-1) return alert('Buku tidak ditemukan');
+      books[idx]={id,nama,jenis,pengarang,jumlah};
+      saveBooks(); renderTable(); clearForm(); toggleCancelEdit();
+    }
+
+    function toggleCancelEdit(){
+      document.getElementById('bookId').value='';
+      document.getElementById('btnAdd').style.display='inline-block';
+      document.getElementById('btnSaveEdit').style.display='none';
+      document.getElementById('btnCancel').style.display='none';
+    }
+
+    function deleteBook(id){
+      if(!confirm('Hapus buku ini?')) return;
+      books=books.filter(b=>b.id!==id);
+      saveBooks(); renderTable();
+    }
+
+    function clearForm(){
+      document.getElementById('bookId').value='';
+      document.getElementById('nama').value='';
+      document.getElementById('jenis').value='';
+      document.getElementById('pengarang').value='';
+      document.getElementById('jumlah').value='';
+    }
+
+    document.getElementById('btnAdd').addEventListener('click', addBook);
+    document.getElementById('btnSaveEdit').addEventListener('click', saveEdit);
+    document.getElementById('btnCancel').addEventListener('click', ()=>{clearForm(); toggleCancelEdit();});
+    document.getElementById('search').addEventListener('input', renderTable);
+
+    loadBooks(); renderTable();
+  </script>
+</body>
+</html>
